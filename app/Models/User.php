@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
+
 class User extends Authenticatable
 {
     use HasFactory;
@@ -12,10 +13,11 @@ class User extends Authenticatable
     protected $table = 'usuario';
     protected $primaryKey = 'id_usuario';
     public $timestamps = false;
+    protected $authPasswordName = 'contrasena';
     
     protected $fillable = ['nombre', 'correo', 'contrasena', 'rol'];
     
-    protected $hidden = ['contrasena'];
+    //protected $hidden = ['contrasena'];
     
     public function getAuthPassword()
     {

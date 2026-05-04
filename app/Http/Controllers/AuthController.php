@@ -20,13 +20,20 @@ class AuthController extends Controller
             'correo' => 'required|email',
             'contrasena' => 'required'
         ]);
-        
-        // Intentar login con el campo 'correo'
-        if (Auth::attempt(['correo' => $credentials['correo'], 'contrasena' => $credentials['contrasena']])) {
+
+        // Buscar usuario manualmente
+        $user = \App\Models\User::where('correo', $credentials['correo'])->first();
+
+        if ($user && \Illuminate\Support\Facades\Hash::check($credentials['contrasena'], $user->contrasena)) {
+            Auth::login($user);
             $request->session()->regenerate();
-            
-            $user = Auth::user();
-            
+
+            // =============================================
+            // 🔥 AGREGAR ESTAS 2 LÍNEAS PARA AUDITORÍA
+            // =============================================
+            DB::statement("SET @usuario_actual = ?", [$user->id_usuario]);
+            DB::statement("SET @ip_actual = ?", [$request->ip()]);
+
             if ($user->rol === 'admin') {
                 return redirect()->route('admin.dashboard');
             } elseif ($user->rol === 'comerciante') {
@@ -35,7 +42,7 @@ class AuthController extends Controller
                 return redirect()->route('cliente.dashboard');
             }
         }
-        
+
         return back()->withErrors(['correo' => 'Credenciales incorrectas']);
     }
     
@@ -62,7 +69,7 @@ class AuthController extends Controller
         $user = User::create([
             'nombre' => $validated['nombre'],
             'correo' => $validated['correo'],
-            'contrasena' => md5($validated['contrasena']),
+            'contrasena' => bcrypt($validated['contrasena']),
             'rol' => $validated['rol']
         ]);
         
@@ -85,6 +92,12 @@ class AuthController extends Controller
         // Iniciar sesión automáticamente
         Auth::login($user);
         $request->session()->regenerate();
+
+        // =============================================
+        // 🔥 AGREGAR ESTAS 2 LÍNEAS PARA AUDITORÍA
+        // =============================================
+        DB::statement("SET @usuario_actual = ?", [$user->id_usuario]);
+        DB::statement("SET @ip_actual = ?", [$request->ip()]);
         
         if ($validated['rol'] === 'comerciante') {
             return redirect()->route('comerciante.dashboard')->with('success', '¡Bienvenido!');

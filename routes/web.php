@@ -69,6 +69,9 @@ Route::middleware(['auth'])->group(function () {
         
         // Auditoría
         Route::get('/auditoria', [AdminController::class, 'auditoria'])->name('admin.auditoria');
+        // Gestión de usuarios
+        Route::get('/usuarios', [AdminController::class, 'usuarios'])->name('admin.usuarios');
+        Route::delete('/usuario/{id}', [AdminController::class, 'deleteUsuario'])->name('admin.usuario.delete');
     });
     
     // =========================================
