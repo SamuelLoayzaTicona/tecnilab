@@ -51,60 +51,78 @@
 
             <!-- Tabla de productos -->
             <div class="bg-white rounded-xl shadow-sm overflow-hidden">
-                <table class="w-full">
-                    <thead class="bg-gray-50 border-b">
-                        <tr>
-                            <th class="text-left px-6 py-4 text-gray-600 font-semibold">Nombre</th>
-                            <th class="text-left px-6 py-4 text-gray-600 font-semibold">Marca</th>
-                            <th class="text-left px-6 py-4 text-gray-600 font-semibold">Categoría</th>
-                            <th class="text-left px-6 py-4 text-gray-600 font-semibold">Precio base</th>
-                            <th class="text-left px-6 py-4 text-gray-600 font-semibold">Descripción</th>
-                            <th class="text-left px-6 py-4 text-gray-600 font-semibold">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100">
-                        @forelse($productos as $producto)
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-6 py-4 font-medium">{{ $producto->nombre }}</td>
-                            <td class="px-6 py-4 text-sm text-gray-600">{{ $producto->marca ?? '-' }}</td>
-                            <td class="px-6 py-4 text-sm">
-                                <span class="bg-purple-100 text-purple-700 px-2 py-1 rounded text-xs font-semibold">
-                                    {{ $producto->nombre_categoria }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4 text-sm font-semibold text-purple-600">
-                                Bs. {{ number_format($producto->precio, 2) }}
-                            </td>
-                            <td class="px-6 py-4 text-sm text-gray-500">
-                                {{ Str::limit($producto->descripcion, 40) ?? '-' }}
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="flex space-x-2">
-                                    <button onclick="editarProducto({{ json_encode($producto) }})"
-                                        class="text-blue-600 hover:text-blue-800 text-sm font-medium">
-                                        <i class="fas fa-edit"></i>
-                                    </button>
-                                    <form method="POST" action="{{ route('admin.producto.delete', $producto->id_producto) }}"
-                                        onsubmit="return confirm('¿Eliminar este producto?')">
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50 border-b">
+                            <tr>
+                                <th class="text-left px-6 py-4 text-gray-600 font-semibold">Foto</th>
+                                <th class="text-left px-6 py-4 text-gray-600 font-semibold">Nombre</th>
+                                <th class="text-left px-6 py-4 text-gray-600 font-semibold">Marca</th>
+                                <th class="text-left px-6 py-4 text-gray-600 font-semibold">Categoría</th>
+                                <th class="text-left px-6 py-4 text-gray-600 font-semibold">Precio base</th>
+                                <th class="text-left px-6 py-4 text-gray-600 font-semibold">Descripción</th>
+                                <th class="text-left px-6 py-4 text-gray-600 font-semibold">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @forelse($productos as $producto)
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-6 py-4">
+                                    @if($producto->foto)
+                                        <img src="{{ asset($producto->foto) }}" class="w-12 h-12 object-cover rounded-lg">
+                                    @else
+                                        <div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center">
+                                            <i class="fas fa-image text-gray-400 text-xl"></i>
+                                        </div>
+                                    @endif
+                                    <form method="POST" action="{{ route('admin.producto.foto', $producto->id_producto) }}" 
+                                          enctype="multipart/form-data" class="mt-2">
                                         @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-red-600 hover:text-red-800 text-sm font-medium">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
+                                        <input type="file" name="foto" accept="image/jpeg,image/png,image/jpg,image/gif" 
+                                               class="text-xs w-full" onchange="this.form.submit()">
                                     </form>
-                                </div>
-                            </td>
-                        </tr>
-                        @empty
-                        <tr>
-                            <td colspan="6" class="px-6 py-8 text-center text-gray-400">
-                                <i class="fas fa-box text-4xl mb-3 block"></i>
-                                No hay productos registrados
-                            </td>
-                        </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                                </td>
+                                <td class="px-6 py-4 font-medium">{{ $producto->nombre }}</td>
+                                <td class="px-6 py-4 text-sm text-gray-600">{{ $producto->marca ?? '-' }}</td>
+                                <td class="px-6 py-4 text-sm">
+                                    <span class="bg-purple-100 text-purple-700 px-2 py-1 rounded text-xs font-semibold">
+                                        {{ $producto->nombre_categoria }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-sm font-semibold text-purple-600">
+                                    Bs. {{ number_format($producto->precio, 2) }}
+                                </td>
+                                <td class="px-6 py-4 text-sm text-gray-500">
+                                    {{ Str::limit($producto->descripcion, 40) ?? '-' }}
+                                </td>
+                                <td class="px-6 py-4">
+                                    <div class="flex space-x-2">
+                                        <button onclick="editarProducto({{ json_encode($producto) }})"
+                                            class="text-blue-600 hover:text-blue-800 text-sm font-medium">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <form method="POST" action="{{ route('admin.producto.delete', $producto->id_producto) }}"
+                                            onsubmit="return confirm('¿Eliminar este producto?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-red-600 hover:text-red-800 text-sm font-medium">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            @empty
+                            <tr>
+                                <td colspan="7" class="px-6 py-8 text-center text-gray-400">
+                                    <i class="fas fa-box text-4xl mb-3 block"></i>
+                                    No hay productos registrados
+                                </td>
+                            </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -114,7 +132,7 @@
 <div id="modalProducto" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
     <div class="bg-white rounded-xl p-8 w-full max-w-lg">
         <h3 class="text-xl font-bold mb-6">Nuevo Producto</h3>
-        <form method="POST" action="{{ route('admin.producto.store') }}">
+        <form method="POST" action="{{ route('admin.producto.store') }}" enctype="multipart/form-data">
             @csrf
             <div class="space-y-4">
                 <div>
@@ -141,6 +159,12 @@
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
                     <textarea name="descripcion" rows="3" class="w-full px-4 py-2 border rounded-lg"></textarea>
+                </div>
+                <!-- 🔥 CAMPO PARA SUBIR FOTO AL CREAR PRODUCTO -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Foto del producto</label>
+                    <input type="file" name="foto" accept="image/jpeg,image/png,image/jpg,image/gif" class="w-full px-4 py-2 border rounded-lg">
+                    <p class="text-xs text-gray-400 mt-1">Formatos: JPG, PNG, GIF (Máx: 2MB)</p>
                 </div>
             </div>
             <div class="flex justify-end space-x-3 mt-6">

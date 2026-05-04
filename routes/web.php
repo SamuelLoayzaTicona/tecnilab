@@ -45,6 +45,12 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/opinion', [ClienteController::class, 'guardarOpinion'])->name('opinion.guardar');
     
     // =========================================
+    // RUTAS DE COMPRAS (CLIENTE)
+    // =========================================
+    Route::post('/comprar', [ClienteController::class, 'comprar'])->name('comprar');
+    Route::get('/mis-compras', [ClienteController::class, 'misCompras'])->name('mis-compras');
+    
+    // =========================================
     // RUTAS DE ADMINISTRADOR (RF9)
     // =========================================
     Route::middleware(['admin'])->prefix('admin')->group(function () {
@@ -56,6 +62,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/producto', [AdminController::class, 'storeProducto'])->name('admin.producto.store');
         Route::put('/producto/{id}', [AdminController::class, 'updateProducto'])->name('admin.producto.update');
         Route::delete('/producto/{id}', [AdminController::class, 'deleteProducto'])->name('admin.producto.delete');
+        
+        // 🔥 Subir foto de producto
+        Route::post('/producto/{id}/foto', [AdminController::class, 'updateFoto'])->name('admin.producto.foto');
         
         // Gestión de negocios
         Route::get('/negocios', [AdminController::class, 'negocios'])->name('admin.negocios');
@@ -69,6 +78,7 @@ Route::middleware(['auth'])->group(function () {
         
         // Auditoría
         Route::get('/auditoria', [AdminController::class, 'auditoria'])->name('admin.auditoria');
+        
         // Gestión de usuarios
         Route::get('/usuarios', [AdminController::class, 'usuarios'])->name('admin.usuarios');
         Route::delete('/usuario/{id}', [AdminController::class, 'deleteUsuario'])->name('admin.usuario.delete');

@@ -45,36 +45,47 @@ class AdminController extends Controller
     }
     
     public function storeProducto(Request $request)
-    {
-        $request->validate([
-            'nombre' => 'required|string|max:100',
-            'marca' => 'nullable|string|max:100',
-            'precio' => 'required|numeric',
-            'descripcion' => 'nullable|string',
-            'id_categoria' => 'required|exists:categoria,id_categoria'
-        ]);
-        
-        $id = DB::table('producto')->insertGetId([
-            'nombre' => $request->nombre,
-            'marca' => $request->marca,
-            'precio' => $request->precio,
-            'descripcion' => $request->descripcion,
-            'id_categoria' => $request->id_categoria
-        ]);
-        
-        // AUDITORÍA MANUAL
-        DB::table('auditoria')->insert([
-            'id_usuario' => auth()->user()->id_usuario,
-            'accion' => 'INSERT',
-            'tabla_afectada' => 'producto',
-            'registro_id' => $id,
-            'valor_nuevo' => "Nuevo producto: {$request->nombre} | Precio: Bs.{$request->precio}",
-            'ip_address' => $request->ip(),
-            'fecha' => now()
-        ]);
-        
-        return redirect()->route('admin.productos')->with('success', 'Producto creado');
+{
+    $request->validate([
+        'nombre' => 'required|string|max:100',
+        'marca' => 'nullable|string|max:100',
+        'precio' => 'required|numeric',
+        'descripcion' => 'nullable|string',
+        'id_categoria' => 'required|exists:categoria,id_categoria',
+        'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048'
+    ]);
+    
+    // Subir foto si existe
+    $fotoPath = null;
+    if ($request->hasFile('foto')) {
+        $file = $request->file('foto');
+        $nombre = time() . '_' . $file->getClientOriginalName();
+        $file->move(public_path('uploads/productos'), $nombre);
+        $fotoPath = '/uploads/productos/' . $nombre;
     }
+    
+    $id = DB::table('producto')->insertGetId([
+        'nombre' => $request->nombre,
+        'marca' => $request->marca,
+        'precio' => $request->precio,
+        'descripcion' => $request->descripcion,
+        'id_categoria' => $request->id_categoria,
+        'foto' => $fotoPath
+    ]);
+    
+    // AUDITORÍA MANUAL
+    DB::table('auditoria')->insert([
+        'id_usuario' => auth()->user()->id_usuario,
+        'accion' => 'INSERT',
+        'tabla_afectada' => 'producto',
+        'registro_id' => $id,
+        'valor_nuevo' => "Nuevo producto: {$request->nombre} | Precio: Bs.{$request->precio}",
+        'ip_address' => $request->ip(),
+        'fecha' => now()
+    ]);
+    
+    return redirect()->route('admin.productos')->with('success', 'Producto creado');
+}
     
     public function updateProducto(Request $request, $id)
     {
@@ -113,6 +124,29 @@ class AdminController extends Controller
         
         return redirect()->route('admin.productos')->with('success', 'Producto actualizado');
     }
+
+
+    // =============================================
+// SUBIR FOTO DE PRODUCTO - NUEVO
+// =============================================
+
+public function updateFoto(Request $request, $id)
+{
+    $request->validate([
+        'foto' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048'
+    ]);
+    
+    // Subir imagen
+    $file = $request->file('foto');
+    $nombre = time() . '_' . $file->getClientOriginalName();
+    $file->move(public_path('uploads/productos'), $nombre);
+    $ruta = '/uploads/productos/' . $nombre;
+    
+    DB::table('producto')->where('id_producto', $id)->update(['foto' => $ruta]);
+    
+    return redirect()->back()->with('success', 'Foto actualizada');
+}
+
     
     public function deleteProducto($id)
     {
@@ -406,68 +440,79 @@ class AdminController extends Controller
     // =============================================
     
     public function comercianteDashboard()
-    {
-        $comerciante = DB::table('comerciante')->where('id_usuario', auth()->user()->id_usuario)->first();
-        
-        if (!$comerciante) {
-            return redirect()->route('home')->with('error', 'No se encontró tu perfil de comerciante.');
-        }
-        
-        $negocios = DB::table('negocio')
-            ->leftJoin('ubicacion', 'negocio.id_ubicacion', '=', 'ubicacion.id_ubicacion')
-            ->select('negocio.*', 'ubicacion.zona')
-            ->where('id_comerciante', $comerciante->id_comerciante)
-            ->get();
-        
-        $inventario = DB::table('inventario')
-            ->join('producto', 'inventario.id_producto', '=', 'producto.id_producto')
-            ->join('negocio', 'inventario.id_negocio', '=', 'negocio.id_negocio')
-            ->leftJoin('promociones', function($join) {
-                $join->on('inventario.id_inventario', '=', 'promociones.id_inventario')
-                     ->where('promociones.fecha_ini', '<=', now())
-                     ->where('promociones.fecha_fin', '>=', now());
-            })
-            ->whereIn('inventario.id_negocio', $negocios->pluck('id_negocio'))
-            ->select(
-                'inventario.*',
-                'producto.nombre as producto_nombre',
-                'producto.marca',
-                'negocio.nombre as negocio_nombre',
-                'promociones.descuento',
-                'promociones.id_promocion'
-            )
-            ->get();
-        
-        $promociones = DB::table('promociones')
-            ->join('inventario', 'promociones.id_inventario', '=', 'inventario.id_inventario')
-            ->join('producto', 'inventario.id_producto', '=', 'producto.id_producto')
-            ->join('negocio', 'inventario.id_negocio', '=', 'negocio.id_negocio')
-            ->whereIn('inventario.id_negocio', $negocios->pluck('id_negocio'))
-            ->select('promociones.*', 'producto.nombre as producto_nombre', 'negocio.nombre as negocio_nombre')
-            ->orderBy('promociones.fecha_fin', 'desc')
-            ->get();
-        
-        $todasOpiniones = DB::table('opinion')
-            ->join('negocio', 'opinion.id_negocio', '=', 'negocio.id_negocio')
-            ->join('cliente', 'opinion.id_cliente', '=', 'cliente.id_cliente')
-            ->join('usuario', 'cliente.id_usuario', '=', 'usuario.id_usuario')
-            ->whereIn('opinion.id_negocio', $negocios->pluck('id_negocio'))
-            ->select('opinion.*', 'negocio.nombre as negocio_nombre', 'usuario.nombre as cliente_nombre')
-            ->orderBy('opinion.fecha', 'desc')
-            ->get();
-        
-        $calificacionPromedio = DB::table('opinion')
-            ->whereIn('id_negocio', $negocios->pluck('id_negocio'))
-            ->avg('calificacion');
-        
-        $ubicaciones = DB::table('ubicacion')->get();
-        $todosProductos = DB::table('producto')->select('id_producto', 'nombre', 'marca')->get();
-        
-        return view('comerciante.dashboard', compact(
-            'negocios', 'inventario', 'promociones', 'todasOpiniones', 
-            'calificacionPromedio', 'ubicaciones', 'todosProductos'
-        ));
+{
+    $comerciante = DB::table('comerciante')->where('id_usuario', auth()->user()->id_usuario)->first();
+    
+    if (!$comerciante) {
+        return redirect()->route('home')->with('error', 'No se encontró tu perfil de comerciante.');
     }
+    
+    $negocios = DB::table('negocio')
+        ->leftJoin('ubicacion', 'negocio.id_ubicacion', '=', 'ubicacion.id_ubicacion')
+        ->select('negocio.*', 'ubicacion.zona')
+        ->where('id_comerciante', $comerciante->id_comerciante)
+        ->get();
+    
+    $inventario = DB::table('inventario')
+        ->join('producto', 'inventario.id_producto', '=', 'producto.id_producto')
+        ->join('negocio', 'inventario.id_negocio', '=', 'negocio.id_negocio')
+        ->leftJoin('promociones', function($join) {
+            $join->on('inventario.id_inventario', '=', 'promociones.id_inventario')
+                 ->where('promociones.fecha_ini', '<=', now())
+                 ->where('promociones.fecha_fin', '>=', now());
+        })
+        ->whereIn('inventario.id_negocio', $negocios->pluck('id_negocio'))
+        ->select(
+            'inventario.*',
+            'producto.nombre as producto_nombre',
+            'producto.marca',
+            'negocio.nombre as negocio_nombre',
+            'promociones.descuento',
+            'promociones.id_promocion'
+        )
+        ->get();
+    
+    $promociones = DB::table('promociones')
+        ->join('inventario', 'promociones.id_inventario', '=', 'inventario.id_inventario')
+        ->join('producto', 'inventario.id_producto', '=', 'producto.id_producto')
+        ->join('negocio', 'inventario.id_negocio', '=', 'negocio.id_negocio')
+        ->whereIn('inventario.id_negocio', $negocios->pluck('id_negocio'))
+        ->select('promociones.*', 'producto.nombre as producto_nombre', 'negocio.nombre as negocio_nombre')
+        ->orderBy('promociones.fecha_fin', 'desc')
+        ->get();
+    
+    $todasOpiniones = DB::table('opinion')
+        ->join('negocio', 'opinion.id_negocio', '=', 'negocio.id_negocio')
+        ->join('cliente', 'opinion.id_cliente', '=', 'cliente.id_cliente')
+        ->join('usuario', 'cliente.id_usuario', '=', 'usuario.id_usuario')
+        ->whereIn('opinion.id_negocio', $negocios->pluck('id_negocio'))
+        ->select('opinion.*', 'negocio.nombre as negocio_nombre', 'usuario.nombre as cliente_nombre')
+        ->orderBy('opinion.fecha', 'desc')
+        ->get();
+    
+    // 🔥 AGREGAR ESTAS 2 LÍNEAS 🔥
+    $ultimasOpiniones = $todasOpiniones->take(5);
+    $promocionesActivas = DB::table('promociones')
+        ->join('inventario', 'promociones.id_inventario', '=', 'inventario.id_inventario')
+        ->whereIn('inventario.id_negocio', $negocios->pluck('id_negocio'))
+        ->where('promociones.fecha_ini', '<=', now())
+        ->where('promociones.fecha_fin', '>=', now())
+        ->count();
+    
+    $calificacionPromedio = DB::table('opinion')
+        ->whereIn('id_negocio', $negocios->pluck('id_negocio'))
+        ->avg('calificacion');
+    
+    $ubicaciones = DB::table('ubicacion')->get();
+    $todosProductos = DB::table('producto')->select('id_producto', 'nombre', 'marca')->get();
+    
+    // 🔥 AGREGAR 'ultimasOpiniones' y 'promocionesActivas' al compact 🔥
+    return view('comerciante.dashboard', compact(
+        'negocios', 'inventario', 'promociones', 'todasOpiniones', 
+        'calificacionPromedio', 'promocionesActivas', 'ultimasOpiniones',
+        'ubicaciones', 'todosProductos'
+    ));
+}
     
     public function comercianteUpdateInventario(Request $request, $id)
     {
@@ -582,7 +627,9 @@ public function comercianteStoreTienda(Request $request)
         'telefono' => 'nullable|string|max:20',
         'direccion' => 'nullable|string',
         'horario_atencion' => 'nullable|string|max:200',
-        'id_ubicacion' => 'nullable|exists:ubicacion,id_ubicacion'
+        'id_ubicacion' => 'nullable|exists:ubicacion,id_ubicacion',
+        'latitud' => 'nullable|numeric',
+        'longitud' => 'nullable|numeric'
     ]);
     
     $id = DB::table('negocio')->insertGetId([
@@ -591,6 +638,8 @@ public function comercianteStoreTienda(Request $request)
         'direccion' => $request->direccion,
         'horario_atencion' => $request->horario_atencion,
         'id_ubicacion' => $request->id_ubicacion,
+        'latitud' => $request->latitud,
+        'longitud' => $request->longitud,
         'id_comerciante' => $comerciante->id_comerciante
     ]);
     
@@ -600,7 +649,7 @@ public function comercianteStoreTienda(Request $request)
         'accion' => 'INSERT',
         'tabla_afectada' => 'negocio',
         'registro_id' => $id,
-        'valor_nuevo' => "Nueva tienda: {$request->nombre} | Tel: {$request->telefono}",
+        'valor_nuevo' => "Nueva tienda: {$request->nombre} | Tel: {$request->telefono} | Lat: {$request->latitud} | Lng: {$request->longitud}",
         'ip_address' => $request->ip(),
         'fecha' => now()
     ]);
